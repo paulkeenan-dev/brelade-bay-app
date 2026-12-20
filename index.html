@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keen Bay</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Keen Bay">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0b5c7a">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --sea: #0b5c7a; --sea-light: #e6f2f6; --ink: #14212b; --muted: #4f5d68;
+    --card: #ffffff; --bg: #f2f5f7; --line: #d7dee3; --warn: #8a4b00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --sea: #5fb6d6; --sea-light: #16323d; --ink: #eef3f6; --muted: #a9b6bf;
+            --card: #1b252c; --bg: #10171c; --line: #2c3a44; --warn: #ffb55c; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 20px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header { padding: 18px 20px 6px; }
+  h1 { margin: 0; font-size: 34px; color: var(--sea); }
+  .sub { color: var(--muted); font-size: 18px; }
+  main { display: grid; gap: 16px; padding: 12px 16px 24px; max-width: 1100px; margin: 0 auto; }
+  @media (min-width: 820px) { main { grid-template-columns: 1fr 1fr; } #buses { grid-column: 1 / -1; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
+  h2 { margin: 0 0 10px; font-size: 26px; display: flex; align-items: center; gap: 10px; }
+  .big { font-size: 56px; font-weight: 700; line-height: 1.1; }
+  .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .label { color: var(--muted); }
+  .val { font-weight: 600; text-align: right; }
+  .tide-next { background: var(--sea-light); border-radius: 14px; padding: 12px 14px; margin: 6px 0 10px; }
+  .tide-next .t { font-size: 30px; font-weight: 700; }
+  .bus { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .bus:first-of-type { border-top: 0; }
+  .badge { min-width: 62px; text-align: center; font-weight: 800; font-size: 22px; padding: 6px 8px; border-radius: 10px; color: #fff; }
+  .note { color: var(--muted); font-size: 17px; margin-top: 10px; }
+  .err { color: var(--warn); }
+  a.button, button {
+    display: block; width: 100%; text-align: center; margin-top: 14px; padding: 14px;
+    border-radius: 14px; border: 0; background: var(--sea); color: #fff;
+    font-family: inherit; font-size: 20px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
+  }
+  footer { text-align: center; color: var(--muted); font-size: 16px; padding: 0 16px 28px; }
+  canvas { width: 100%; height: 140px; display: block; margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Keen Bay</h1>
+  <div class="sub">St Brelade's Bay, Jersey · <span id="updated">Loading…</span></div>
+</header>
+
+<main>
+  <section id="weather">
+    <h2>☀️ Weather</h2>
+    <div id="weather-body">Loading…</div>
+  </section>
+
+  <section id="tides">
+    <h2>🌊 Tides</h2>
+    <div id="tide-body">Loading…</div>
+  </section>
+
+  <section id="buses">
+    <h2>🚌 Buses to St Helier</h2>
+    <div id="bus-body">Loading…</div>
+    <a class="button" href="https://www.libertybus.je/timetables/12" target="_blank" rel="noopener">Full bus timetable (LibertyBus)</a>
+  </section>
+</main>
+
+<footer>
+  <button id="refresh" type="button">Refresh now</button>
+  <p>Updates by itself every few minutes. Tide times are a forecast: for boating, check the official tide table.</p>
+</footer>
+
+<script>
+"use strict";
+// St Brelade's Bay
+const BAY = { lat: 49.1840, lon: -2.2000 };
+// A point just offshore in the bay, for the sea-level model
+const SEA = { lat: 49.1780, lon: -2.2050 };
+// Mean sea level at St Helier above chart datum (the zero used in Jersey tide tables), metres
+const MSL_ABOVE_CD = 6.1;
+// LibertyBus routes that stop in St Brelade's Bay
+const BAY_ROUTES = ["12", "12A", "14"];
+const ROUTE_COLOURS = { "12": "#EE3823", "12A": "#B89B00", "14": "#56615D" };
+const BUS_API = "https://sojbuslivetimespublic.azurewebsites.net/api/Values/v1";
+const TZ = "Europe/London";
+
+const $ = (id) => document.getElementById(id);
+const timeFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+const dayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: TZ });
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Open-Meteo returns local times without an offset when timezone is set; ask for GMT and convert ourselves.
+const parseUTC = (s) => new Date(s.endsWith("Z") ? s : s + "Z");
+
+const WEATHER = {
+  0: ["☀️", "Clear sky"], 1: ["🌤️", "Mainly clear"], 2: ["⛅", "Partly cloudy"], 3: ["☁️", "Cloudy"],
+  45: ["🌫️", "Fog"], 48: ["🌫️", "Freezing fog"],
+  51: ["🌦️", "Light drizzle"], 53: ["🌦️", "Drizzle"], 55: ["🌧️", "Heavy drizzle"],
+  56: ["🌧️", "Freezing drizzle"], 57: ["🌧️", "Freezing drizzle"],
+  61: ["🌦️", "Light rain"], 63: ["🌧️", "Rain"], 65: ["🌧️", "Heavy rain"],
+  66: ["🌧️", "Freezing rain"], 67: ["🌧️", "Freezing rain"],
+  71: ["🌨️", "Light snow"], 73: ["🌨️", "Snow"], 75: ["❄️", "Heavy snow"], 77: ["🌨️", "Snow grains"],
+  80: ["🌦️", "Light showers"], 81: ["🌧️", "Showers"], 82: ["⛈️", "Heavy showers"],
+  85: ["🌨️", "Snow showers"], 86: ["🌨️", "Heavy snow showers"],
+  95: ["⛈️", "Thunderstorm"], 96: ["⛈️", "Thunderstorm with hail"], 99: ["⛈️", "Thunderstorm with hail"],
+};
+const compass = (deg) => ["N","NE","E","SE","S","SW","W","NW"][Math.round(deg / 45) % 8];
+const mph = (kmh) => Math.round(kmh * 0.621371);
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+// ---------- Weather ----------
+async function loadWeather() {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + BAY.lat + "&longitude=" + BAY.lon +
+    "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max" +
+    "&timezone=GMT&forecast_days=2";
+  const d = await getJSON(url);
+  const c = d.current, day = d.daily;
+  const [icon, words] = WEATHER[c.weather_code] || ["🌡️", "—"];
+  const [tIcon, tWords] = WEATHER[day.weather_code[1]] || ["🌡️", "—"];
+  $("weather-body").innerHTML =
+    '<div class="big">' + icon + " " + Math.round(c.temperature_2m) + "°C</div>" +
+    '<div style="font-size:24px;margin-bottom:8px">' + esc(words) + " · feels like " + Math.round(c.apparent_temperature) + "°C</div>" +
+    row("Wind", compass(c.wind_direction_10m) + " " + mph(c.wind_speed_10m) + " mph (gusts " + mph(c.wind_gusts_10m) + ")") +
+    row("Today", "High " + Math.round(day.temperature_2m_max[0]) + "° · Low " + Math.round(day.temperature_2m_min[0]) + "°") +
+    row("Chance of rain", (day.precipitation_probability_max[0] ?? "—") + "%") +
+    row("Sunrise · Sunset", timeFmt.format(parseUTC(day.sunrise[0])) + " · " + timeFmt.format(parseUTC(day.sunset[0]))) +
+    row("Tomorrow", tIcon + " " + esc(tWords) + ", " + Math.round(day.temperature_2m_max[1]) + "° / " + Math.round(day.temperature_2m_min[1]) + "°");
+}
+const row = (a, b) => '<div class="row"><span class="label">' + a + '</span><span class="val">' + b + "</span></div>";
+
+// ---------- Tides ----------
+function findTurns(times, heights) {
+  // Local highs and lows, refined with a parabola through the three surrounding points.
+  const out = [];
+  for (let i = 1; i < heights.length - 1; i++) {
+    const a = heights[i - 1], b = heights[i], c = heights[i + 1];
+    if (a == null || b == null || c == null) continue;
+    const isHigh = b > a && b >= c, isLow = b < a && b <= c;
+    if (!isHigh && !isLow) continue;
+    const denom = a - 2 * b + c;
+    const off = denom === 0 ? 0 : 0.5 * (a - c) / denom; // in steps, between -0.5 and 0.5
+    const step = times[i + 1] - times[i];
+    out.push({
+      type: isHigh ? "High" : "Low",
+      time: new Date(times[i].getTime() + off * step),
+      h: b - 0.25 * (a - c) * off,
+    });
+  }
+  return out;
+}
+
+async function loadTides() {
+  const url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + SEA.lat + "&longitude=" + SEA.lon +
+    "&minutely_15=sea_level_height_msl&hourly=sea_level_height_msl&timezone=GMT&past_days=1&forecast_days=3";
+  const d = await getJSON(url);
+  let src = d.minutely_15 && d.minutely_15.sea_level_height_msl && d.minutely_15.sea_level_height_msl.some((v) => v != null)
+    ? d.minutely_15 : d.hourly;
+  const times = src.time.map(parseUTC);
+  const heights = src.sea_level_height_msl.map((v) => (v == null ? null : v + MSL_ABOVE_CD));
+  const now = new Date();
+
+  // Height now, by straight-line interpolation
+  let hNow = null, rising = null;
+  for (let i = 0; i < times.length - 1; i++) {
+    if (times[i] <= now && now < times[i + 1] && heights[i] != null && heights[i + 1] != null) {
+      const f = (now - times[i]) / (times[i + 1] - times[i]);
+      hNow = heights[i] + f * (heights[i + 1] - heights[i]);
+      rising = heights[i + 1] > heights[i];
+      break;
+    }
+  }
+  const turns = findTurns(times, heights);
+  const upcoming = turns.filter((t) => t.time > now);
+  const next = upcoming[0];
+  if (hNow == null || !next) throw new Error("No tide data for now");
+
+  const startToday = new Date(now); startToday.setHours(0, 0, 0, 0);
+  const endTomorrow = new Date(startToday.getTime() + 2 * 86400000);
+  const list = turns.filter((t) => t.time >= startToday && t.time < endTomorrow);
+
+  let html =
+    '<div class="big">' + hNow.toFixed(1) + " m</div>" +
+    '<div style="font-size:24px">Tide is <b>' + (rising ? "coming in ⬆️" : "going out ⬇️") + "</b></div>" +
+    '<div class="tide-next">Next ' + next.type.toLowerCase() + ' tide<div class="t">' + timeFmt.format(next.time) +
+    " · " + next.h.toFixed(1) + " m</div></div>" +
+    '<canvas id="tide-chart" width="600" height="140" aria-label="Tide height today"></canvas>';
+  let lastDay = "";
+  for (const t of list) {
+    const dayName = dayFmt.format(t.time);
+    if (dayName !== lastDay) {
+      html += '<div class="label" style="margin-top:10px;font-weight:600">' + (t.time < new Date(startToday.getTime() + 86400000) ? "Today" : "Tomorrow") + "</div>";
+      lastDay = dayName;
+    }
+    const past = t.time < now ? ' style="opacity:.5"' : "";
+    html += '<div class="row"' + past + '><span class="label">' + (t.type === "High" ? "⬆️ High" : "⬇️ Low") +
+      '</span><span class="val">' + timeFmt.format(t.time) + " · " + t.h.toFixed(1) + " m</span></div>";
+  }
+  html += '<div class="note">Heights are above chart datum, like the Jersey tide tables. Forecast, may differ by a few minutes.</div>';
+  $("tide-body").innerHTML = html;
+  drawTide(times, heights, now);
+}
+
+function drawTide(times, heights, now) {
+  const cv = $("tide-chart"); if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const t0 = now.getTime() - 3 * 3600000, t1 = now.getTime() + 21 * 3600000;
+  const pts = times.map((t, i) => [t.getTime(), heights[i]]).filter(([t, v]) => v != null && t >= t0 && t <= t1);
+  if (pts.length < 2) return;
+  const maxH = 13, x = (t) => ((t - t0) / (t1 - t0)) * w, y = (v) => h - 18 - (v / maxH) * (h - 26);
+  const css = getComputedStyle(document.documentElement);
+  g.fillStyle = css.getPropertyValue("--sea-light");
+  g.beginPath(); g.moveTo(x(pts[0][0]), h - 18);
+  pts.forEach(([t, v]) => g.lineTo(x(t), y(v)));
+  g.lineTo(x(pts[pts.length - 1][0]), h - 18); g.closePath(); g.fill();
+  g.strokeStyle = css.getPropertyValue("--sea"); g.lineWidth = 3;
+  g.beginPath(); pts.forEach(([t, v], i) => (i ? g.lineTo(x(t), y(v)) : g.moveTo(x(t), y(v)))); g.stroke();
+  g.strokeStyle = css.getPropertyValue("--warn"); g.lineWidth = 2; g.setLineDash([5, 4]);
+  g.beginPath(); g.moveTo(x(now.getTime()), 4); g.lineTo(x(now.getTime()), h - 18); g.stroke(); g.setLineDash([]);
+  g.fillStyle = css.getPropertyValue("--muted"); g.font = "13px -apple-system, sans-serif"; g.textAlign = "center";
+  for (let t = Math.ceil(t0 / 21600000) * 21600000; t <= t1; t += 21600000) { if (x(t) > 20 && x(t) < w - 20) g.fillText(timeFmt.format(new Date(t)), x(t), h - 3); }
+  g.fillText("now", x(now.getTime()), 14);
+}
+
+// ---------- Buses ----------
+function distanceKm(a, b) {
+  const R = 6371, toR = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * toR, dLon = (b.lon - a.lon) * toR;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toR) * Math.cos(b.lat * toR) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+async function loadBuses() {
+  // All live buses on the island (positions from the last 3 minutes)
+  const d = await getJSON(BUS_API + "/180/" + BAY.lat + "/" + BAY.lon + "/1/1");
+  const buses = (d.updates || []).filter((b) => BAY_ROUTES.includes(String(b.ServiceNumber)));
+  const items = buses.map((b) => {
+    const km = distanceKm(BAY, { lat: b.Latitude, lon: b.Longitude });
+    const toTown = b.Direction === "inbound";
+    let where;
+    if (km < 0.6) where = toTown ? "<b>In the bay now</b>, leaving for St Helier" : "<b>In the bay now</b>";
+    else if (toTown) where = "On its way to St Helier · " + km.toFixed(1) + " km from the bay";
+    else where = "Coming out towards the bay · " + km.toFixed(1) + " km away, then back to St Helier";
+    return { b, km, toTown, where, started: b.OriginalStartTime ? parseUTC(b.OriginalStartTime) : null };
+  });
+  // Show the ones still heading out to the bay first (they are the next to leave it), nearest first
+  items.sort((p, q) => (p.toTown - q.toTown) || (p.km - q.km));
+
+  let html = "";
+  if (!items.length) {
+    html = '<div style="font-size:22px">No buses on the bay routes are running right now.</div>' +
+      '<div class="note">Buses usually run from early morning until the evening. Check the timetable below.</div>';
+  } else {
+    html = items.map(({ b, where }) =>
+      '<div class="bus"><span class="badge" style="background:' + (ROUTE_COLOURS[b.ServiceNumber] || "#0b5c7a") + '">' +
+      esc(b.ServiceNumber) + "</span><span>" + where + "</span></div>").join("");
+    html += '<div class="note">Live positions of buses on routes 12, 12A and 14, which stop at St Brelade\'s Bay. ' +
+      "Catch them at the <b>St Brelades Bay</b> stop (on the main road by the beach).</div>";
+  }
+  $("bus-body").innerHTML = html;
+}
+
+// ---------- Refresh ----------
+async function safely(fn, el, what) {
+  try { await fn(); }
+  catch (e) {
+    console.error(what, e);
+    $(el).innerHTML = '<div class="err">Couldn\'t load the ' + what + " just now. Check the internet connection; it will try again shortly.</div>";
+  }
+}
+let busy = false;
+async function refreshAll() {
+  if (busy) return; busy = true;
+  await Promise.all([
+    safely(loadWeather, "weather-body", "weather"),
+    safely(loadTides, "tide-body", "tides"),
+    safely(loadBuses, "bus-body", "bus times"),
+  ]);
+  $("updated").textContent = "Updated " + timeFmt.format(new Date());
+  busy = false;
+}
+$("refresh").addEventListener("click", refreshAll);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
+setInterval(() => loadBuses().catch(() => {}), 60 * 1000);
+setInterval(refreshAll, 10 * 60 * 1000);
+refreshAll();
+</script>
+</body>
+</html>

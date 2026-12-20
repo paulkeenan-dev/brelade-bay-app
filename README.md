@@ -1,0 +1,15 @@
+# Keen Bay
+
+A one-page Home Screen app for iPhone and iPad showing, for St Brelade's Bay, Jersey:
+
+- **Weather** now, today and tomorrow ([Open-Meteo](https://open-meteo.com), free, no key)
+- **Tides**: height now, rising or falling, next high/low, today's and tomorrow's high and low times
+  (Open-Meteo Marine sea-level forecast, shown above chart datum like Jersey tide tables)
+- **Buses**: live positions of LibertyBus routes 12, 12A and 14, which serve the bay,
+  from the Government of Jersey's open live-bus feed, plus a link to the full timetable
+
+It is plain HTML with no build step. It refreshes itself every few minutes and whenever it is opened.
+
+## Install on an iPhone or iPad
+
+Open the app's web address in **Safari**, tap **Share**, then **Add to Home Screen**.
