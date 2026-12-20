@@ -80,7 +80,7 @@
   </section>
 
   <section id="buses">
-    <h2>🚌 Buses to St Helier</h2>
+    <h2>🚌 Buses from Midbay to St Helier</h2>
     <div id="next-buses">Loading…</div>
     <a class="button" href="https://www.libertybus.je/timetables/12" target="_blank" rel="noopener">Full bus timetable (LibertyBus)</a>
   </section>
@@ -258,16 +258,16 @@ function distanceKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-// The stop by the beach, and Liberation Station in St Helier
-const BAY_STOP = { lat: 49.1856, lon: -2.1994 };
+// Midbay bus stop (where Primrose and John catch the bus), and Liberation Station in St Helier
+const BAY_STOP = { lat: 49.1853, lon: -2.1957 };
 const TOWN = { lat: 49.1836, lon: -2.1101 };
 // Minutes of bus travel per km of straight-line distance (Jersey roads wind, and buses stop: about 20 km/h by road)
 const MIN_PER_KM = 4.2;
 // After reaching the bay, how long until a bus heading out comes back through towards town
 const TURNAROUND = { "14": 5, "12": 25, "12A": 25 };
 
-// Town side of the bay: east of the bay and south of the airport. A bus heading to town that is here has already left the bay.
-const onTownSide = (b) => b.Longitude > -2.193 && b.Latitude < 49.198;
+// Town side of Midbay: east of the stop and south of the airport. A bus heading to town that is here has already passed Midbay.
+const onTownSide = (b) => b.Longitude > -2.1935 && b.Latitude < 49.198;
 
 function estimate(b, now) {
   const route = String(b.ServiceNumber);
@@ -278,7 +278,7 @@ function estimate(b, now) {
   const startLocal = start ? new Date(start.getTime() - londonOffsetMs(start)) : null;
 
   if (b.Direction === "inbound") {
-    if (km < 0.35) return { mins: 0, route, how: "At the bay now" };
+    if (km < 0.25) return { mins: 0, route, how: "At Midbay now" };
     if (onTownSide(b)) return null; // already on its way into town
     return { mins: Math.round(km * MIN_PER_KM), route, how: "Coming from " + (b.Latitude > 49.195 ? "the airport" : "Corbière") + ", " + km.toFixed(1) + " km away" };
   }
@@ -286,10 +286,10 @@ function estimate(b, now) {
   const turn = TURNAROUND[route] ?? 25;
   if (startLocal && startLocal > now) {
     const wait = (startLocal - now) / 60000;
-    return { mins: Math.round(wait + distanceKm(TOWN, BAY_STOP) * MIN_PER_KM + turn), route, how: "Leaves St Helier at " + timeFmt.format(startLocal) + ", then comes back" };
+    return { mins: Math.round(wait + distanceKm(TOWN, BAY_STOP) * MIN_PER_KM + turn), route, how: "Leaves St Helier at " + timeFmt.format(startLocal) + ", then comes back through Midbay" };
   }
   if (onTownSide(b)) {
-    return { mins: Math.round(km * MIN_PER_KM + turn), route, how: "On its way out to the bay, then back to town" };
+    return { mins: Math.round(km * MIN_PER_KM + turn), route, how: "On its way out to the bay, then back through Midbay" };
   }
   // Past the bay, out at Corbière or the airport: time to the end and back
   return { mins: Math.round(km * MIN_PER_KM * 2 + 5), route, how: "Out past the bay, coming back soon" };
@@ -325,7 +325,7 @@ async function loadBuses() {
       '<div class="next-bus' + (i === 0 ? " first" : "") + '"><span class="badge" style="background:' +
       (ROUTE_COLOURS[e.route] || "#0b5c7a") + '">' + esc(e.route) + '</span><span><div class="when">' + whenText(e.mins) +
       '</div><div class="clock">' + esc(e.how) + "</div></span></div>").join("") +
-      '<div class="note">Leaving the <b>St Brelades Bay</b> stop for St Helier. Worked out live from where each bus is now, ' +
+      '<div class="note">Arriving at the <b>Midbay</b> stop, heading to St Helier. Worked out live from where each bus is now, ' +
       "so times are approximate. Updates every 30 seconds.</div>";
   }
   $("next-buses").innerHTML = html;
