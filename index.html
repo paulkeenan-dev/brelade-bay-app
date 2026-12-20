@@ -45,12 +45,16 @@
   .bus { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
   .bus:first-of-type { border-top: 0; }
   .badge { min-width: 62px; text-align: center; font-weight: 800; font-size: 22px; padding: 6px 8px; border-radius: 10px; color: #fff; }
-  .next-bus { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .next-bus { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 0; border-top: 1px solid var(--line); }
   .next-bus:first-of-type { border-top: 0; }
-  .next-bus .when { font-size: 30px; font-weight: 800; line-height: 1.1; }
-  .next-bus .clock { color: var(--muted); font-size: 19px; }
-  .next-bus.first .when { font-size: 40px; color: var(--sea); }
-  .next-bus .dist { font-size: 20px; font-weight: 700; }
+  .next-bus .when { font-size: 22px; font-weight: 700; line-height: 1.1; }
+  .next-bus .when b { display: block; font-size: 52px; font-weight: 800; }
+  .next-bus .clock { color: var(--muted); font-size: 18px; margin-top: 4px; }
+  .next-bus.first .when { color: var(--sea); }
+  .next-bus.first .when b { font-size: 68px; }
+  .next-bus.first { background: var(--sea-light); border-radius: 16px; padding: 18px 14px; border-top: 0; }
+  .next-bus .badge { min-width: 76px; font-size: 26px; padding: 6px 12px; }
+  .next-bus .dist { font-size: 24px; font-weight: 700; margin-top: 8px; }
   .walk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 19px; }
   .walk-ctl { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
   button.step { display: inline-block; width: 48px; margin: 0; padding: 6px 0; font-size: 26px; }
@@ -324,10 +328,10 @@ let walkMinutes = +(localStorage.getItem(WALK_KEY) || 5);
 let lastBuses = [];
 
 function leaveText(leave) {
-  if (leave <= 0) return "Leave now!";
-  if (leave < 60) return "Leave in " + leave + " min";
+  if (leave <= 0) return "<b>Leave now!</b>";
+  if (leave < 60) return "Leave in<b>" + leave + " min</b>";
   const h = Math.floor(leave / 60), m = leave % 60;
-  return "Leave in " + h + " hr" + (m ? " " + m + " min" : "");
+  return "Leave in<b>" + h + " hr" + (m ? " " + m + " min" : "") + "</b>";
 }
 
 function renderBuses() {
@@ -342,9 +346,9 @@ function renderBuses() {
     html = est.map((e, i) => {
       const leave = e.mins - walkMinutes;
       return '<div class="next-bus' + (i === 0 ? " first" : "") + '"><span class="badge" style="background:' +
-        (ROUTE_COLOURS[e.route] || "#0b5c7a") + '">' + esc(e.route) + '</span><span><div class="when">' + leaveText(leave) +
-        '</div><div class="dist">Bus at Midbay ' + (e.mins <= 1 ? "now" : "in about " + e.mins + " min") +
-        " · " + (e.km < 0.25 ? "here now" : e.km.toFixed(1) + " km away") + '</div><div class="clock">' + esc(e.how) + "</div></span></div>";
+        (ROUTE_COLOURS[e.route] || "#0b5c7a") + '">' + 'Bus ' + esc(e.route) + '</span><div><div class="when">' + leaveText(leave) +
+        '</div><div class="dist">Bus ' + (e.mins <= 1 ? "at Midbay now" : "due in " + e.mins + " min") +
+        "<br>" + e.km.toFixed(1) + " km away" + '</div><div class="clock">' + esc(e.how) + "</div></div></div>";
     }).join("") +
       '<div class="note">For the <b>Midbay</b> stop, heading to St Helier. Worked out live from where each bus is now, ' +
       "so times are approximate. Updates every 30 seconds.</div>";
