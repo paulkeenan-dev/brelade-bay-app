@@ -50,7 +50,10 @@
   .next-bus .when { font-size: 30px; font-weight: 800; line-height: 1.1; }
   .next-bus .clock { color: var(--muted); font-size: 19px; }
   .next-bus.first .when { font-size: 40px; color: var(--sea); }
-  .next-bus .dist { font-size: 22px; font-weight: 700; }
+  .next-bus .dist { font-size: 20px; font-weight: 700; }
+  .walk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 19px; }
+  .walk-ctl { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
+  button.step { display: inline-block; width: 48px; margin: 0; padding: 6px 0; font-size: 26px; }
   .live-title { margin: 18px 0 2px; font-weight: 700; font-size: 20px; }
   .note { color: var(--muted); font-size: 17px; margin-top: 10px; }
   .err { color: var(--warn); }
@@ -81,8 +84,13 @@
   </section>
 
   <section id="buses">
-    <h2>🚌 Buses from Midbay to St Helier</h2>
+    <h2>🚌 When to leave for the bus</h2>
     <div id="next-buses">Loading…</div>
+    <div class="walk"><span>Walk from home to the stop:</span>
+      <span class="walk-ctl"><button type="button" class="step" onclick="changeWalk(-1)" aria-label="Less time">−</button>
+      <b><span id="walk-mins">8</span> min</b>
+      <button type="button" class="step" onclick="changeWalk(1)" aria-label="More time">+</button></span>
+    </div>
     <a class="button" href="https://www.libertybus.je/timetables/12" target="_blank" rel="noopener">Full bus timetable (LibertyBus)</a>
   </section>
 </main>
@@ -310,26 +318,54 @@ function whenText(mins) {
   return "About " + h + " hr" + (m ? " " + m + " min" : "");
 }
 
+// Minutes to walk from home to the Midbay stop, including a little spare. Saved on this phone only.
+const WALK_KEY = "keenbay.walkMinutes";
+let walkMinutes = +(localStorage.getItem(WALK_KEY) || 8);
+let lastBuses = [];
+
+function leaveText(leave) {
+  if (leave <= 0) return "Leave now!";
+  if (leave < 60) return "Leave in " + leave + " min";
+  const h = Math.floor(leave / 60), m = leave % 60;
+  return "Leave in " + h + " hr" + (m ? " " + m + " min" : "");
+}
+
+function renderBuses() {
+  const est = lastBuses
+    .filter((e) => e.mins >= walkMinutes - 1) // skip buses we can no longer walk down in time for
+    .slice(0, 3);
+  let html;
+  if (!est.length) {
+    html = '<div style="font-size:24px;font-weight:700">No buses you can catch right now</div>' +
+      '<div class="note">Buses on routes 12, 12A and 14 run from early morning until the evening. Check back soon, or see the full timetable below.</div>';
+  } else {
+    html = est.map((e, i) => {
+      const leave = e.mins - walkMinutes;
+      return '<div class="next-bus' + (i === 0 ? " first" : "") + '"><span class="badge" style="background:' +
+        (ROUTE_COLOURS[e.route] || "#0b5c7a") + '">' + esc(e.route) + '</span><span><div class="when">' + leaveText(leave) +
+        '</div><div class="dist">Bus at Midbay ' + (e.mins <= 1 ? "now" : "in about " + e.mins + " min") +
+        " · " + (e.km < 0.25 ? "here now" : e.km.toFixed(1) + " km away") + '</div><div class="clock">' + esc(e.how) + "</div></span></div>";
+    }).join("") +
+      '<div class="note">For the <b>Midbay</b> stop, heading to St Helier. Worked out live from where each bus is now, ' +
+      "so times are approximate. Updates every 30 seconds.</div>";
+  }
+  $("next-buses").innerHTML = html;
+  $("walk-mins").textContent = walkMinutes;
+}
+
+function changeWalk(delta) {
+  walkMinutes = Math.min(30, Math.max(1, walkMinutes + delta));
+  localStorage.setItem(WALK_KEY, String(walkMinutes));
+  renderBuses();
+}
+
 async function loadBuses() {
   const now = new Date();
   // All live buses on the island (positions from the last 10 minutes)
   const d = await getJSON(BUS_API + "/600/" + BAY.lat + "/" + BAY.lon + "/1/1");
   const buses = (d.updates || []).filter((b) => BAY_ROUTES.includes(String(b.ServiceNumber)));
-  const est = buses.map((b) => estimate(b, now)).filter(Boolean).sort((a, b) => a.mins - b.mins).slice(0, 3);
-
-  let html;
-  if (!est.length) {
-    html = '<div style="font-size:24px;font-weight:700">No buses on their way right now</div>' +
-      '<div class="note">Buses on routes 12, 12A and 14 run from early morning until the evening. Check back soon, or see the full timetable below.</div>';
-  } else {
-    html = est.map((e, i) =>
-      '<div class="next-bus' + (i === 0 ? " first" : "") + '"><span class="badge" style="background:' +
-      (ROUTE_COLOURS[e.route] || "#0b5c7a") + '">' + esc(e.route) + '</span><span><div class="when">' + whenText(e.mins) +
-      '</div><div class="dist">' + (e.km < 0.25 ? "Here now" : e.km.toFixed(1) + " km away") + '</div><div class="clock">' + esc(e.how) + "</div></span></div>").join("") +
-      '<div class="note">Arriving at the <b>Midbay</b> stop, heading to St Helier. Worked out live from where each bus is now, ' +
-      "so times are approximate. Updates every 30 seconds.</div>";
-  }
-  $("next-buses").innerHTML = html;
+  lastBuses = buses.map((b) => estimate(b, now)).filter(Boolean).sort((a, b) => a.mins - b.mins);
+  renderBuses();
 }
 
 // ---------- Refresh ----------
