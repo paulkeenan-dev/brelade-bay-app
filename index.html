@@ -88,7 +88,7 @@
     <div id="next-buses">Loading…</div>
     <div class="walk"><span>Walk from home to the stop:</span>
       <span class="walk-ctl"><button type="button" class="step" onclick="changeWalk(-1)" aria-label="Less time">−</button>
-      <b><span id="walk-mins">8</span> min</b>
+      <b><span id="walk-mins">5</span> min</b>
       <button type="button" class="step" onclick="changeWalk(1)" aria-label="More time">+</button></span>
     </div>
     <a class="button" href="https://www.libertybus.je/timetables/12" target="_blank" rel="noopener">Full bus timetable (LibertyBus)</a>
@@ -319,8 +319,8 @@ function whenText(mins) {
 }
 
 // Minutes to walk from home to the Midbay stop, including a little spare. Saved on this phone only.
-const WALK_KEY = "keenbay.walkMinutes";
-let walkMinutes = +(localStorage.getItem(WALK_KEY) || 8);
+const WALK_KEY = "keenbay.walkMinutes.v2";
+let walkMinutes = +(localStorage.getItem(WALK_KEY) || 5);
 let lastBuses = [];
 
 function leaveText(leave) {
