@@ -45,6 +45,12 @@
   .bus { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
   .bus:first-of-type { border-top: 0; }
   .badge { min-width: 62px; text-align: center; font-weight: 800; font-size: 22px; padding: 6px 8px; border-radius: 10px; color: #fff; }
+  .next-bus { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .next-bus:first-of-type { border-top: 0; }
+  .next-bus .when { font-size: 30px; font-weight: 800; line-height: 1.1; }
+  .next-bus .clock { color: var(--muted); font-size: 19px; }
+  .next-bus.first .when { font-size: 40px; color: var(--sea); }
+  .live-title { margin: 18px 0 2px; font-weight: 700; font-size: 20px; }
   .note { color: var(--muted); font-size: 17px; margin-top: 10px; }
   .err { color: var(--warn); }
   a.button, button {
@@ -75,7 +81,7 @@
 
   <section id="buses">
     <h2>🚌 Buses to St Helier</h2>
-    <div id="bus-body">Loading…</div>
+    <div id="next-buses">Loading…</div>
     <a class="button" href="https://www.libertybus.je/timetables/12" target="_blank" rel="noopener">Full bus timetable (LibertyBus)</a>
   </section>
 </main>
@@ -252,34 +258,77 @@ function distanceKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-async function loadBuses() {
-  // All live buses on the island (positions from the last 3 minutes)
-  const d = await getJSON(BUS_API + "/180/" + BAY.lat + "/" + BAY.lon + "/1/1");
-  const buses = (d.updates || []).filter((b) => BAY_ROUTES.includes(String(b.ServiceNumber)));
-  const items = buses.map((b) => {
-    const km = distanceKm(BAY, { lat: b.Latitude, lon: b.Longitude });
-    const toTown = b.Direction === "inbound";
-    let where;
-    if (km < 0.6) where = toTown ? "<b>In the bay now</b>, leaving for St Helier" : "<b>In the bay now</b>";
-    else if (toTown) where = "On its way to St Helier · " + km.toFixed(1) + " km from the bay";
-    else where = "Coming out towards the bay · " + km.toFixed(1) + " km away, then back to St Helier";
-    return { b, km, toTown, where, started: b.OriginalStartTime ? parseUTC(b.OriginalStartTime) : null };
-  });
-  // Show the ones still heading out to the bay first (they are the next to leave it), nearest first
-  items.sort((p, q) => (p.toTown - q.toTown) || (p.km - q.km));
+// The stop by the beach, and Liberation Station in St Helier
+const BAY_STOP = { lat: 49.1856, lon: -2.1994 };
+const TOWN = { lat: 49.1836, lon: -2.1101 };
+// Minutes of bus travel per km of straight-line distance (Jersey roads wind, and buses stop: about 20 km/h by road)
+const MIN_PER_KM = 4.2;
+// After reaching the bay, how long until a bus heading out comes back through towards town
+const TURNAROUND = { "14": 5, "12": 25, "12A": 25 };
 
-  let html = "";
-  if (!items.length) {
-    html = '<div style="font-size:22px">No buses on the bay routes are running right now.</div>' +
-      '<div class="note">Buses usually run from early morning until the evening. Check the timetable below.</div>';
-  } else {
-    html = items.map(({ b, where }) =>
-      '<div class="bus"><span class="badge" style="background:' + (ROUTE_COLOURS[b.ServiceNumber] || "#0b5c7a") + '">' +
-      esc(b.ServiceNumber) + "</span><span>" + where + "</span></div>").join("");
-    html += '<div class="note">Live positions of buses on routes 12, 12A and 14, which stop at St Brelade\'s Bay. ' +
-      "Catch them at the <b>St Brelades Bay</b> stop (on the main road by the beach).</div>";
+// Town side of the bay: east of the bay and south of the airport. A bus heading to town that is here has already left the bay.
+const onTownSide = (b) => b.Longitude > -2.193 && b.Latitude < 49.198;
+
+function estimate(b, now) {
+  const route = String(b.ServiceNumber);
+  const pos = { lat: b.Latitude, lon: b.Longitude };
+  const km = distanceKm(BAY_STOP, pos);
+  const start = b.OriginalStartTime ? parseUTC(b.OriginalStartTime) : null;
+  // OriginalStartTime is local Jersey time; parseUTC treats it as UTC, so correct by the London offset
+  const startLocal = start ? new Date(start.getTime() - londonOffsetMs(start)) : null;
+
+  if (b.Direction === "inbound") {
+    if (km < 0.35) return { mins: 0, route, how: "At the bay now" };
+    if (onTownSide(b)) return null; // already on its way into town
+    return { mins: Math.round(km * MIN_PER_KM), route, how: "Coming from " + (b.Latitude > 49.195 ? "the airport" : "Corbière") + ", " + km.toFixed(1) + " km away" };
   }
-  $("bus-body").innerHTML = html;
+  // Heading out from town towards the bay
+  const turn = TURNAROUND[route] ?? 25;
+  if (startLocal && startLocal > now) {
+    const wait = (startLocal - now) / 60000;
+    return { mins: Math.round(wait + distanceKm(TOWN, BAY_STOP) * MIN_PER_KM + turn), route, how: "Leaves St Helier at " + timeFmt.format(startLocal) + ", then comes back" };
+  }
+  if (onTownSide(b)) {
+    return { mins: Math.round(km * MIN_PER_KM + turn), route, how: "On its way out to the bay, then back to town" };
+  }
+  // Past the bay, out at Corbière or the airport: time to the end and back
+  return { mins: Math.round(km * MIN_PER_KM * 2 + 5), route, how: "Out past the bay, coming back soon" };
+}
+
+function londonOffsetMs(d) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(d)) p[x.type] = x.value;
+  const asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return asUTC - Math.floor(d.getTime() / 60000) * 60000;
+}
+
+function whenText(mins) {
+  if (mins <= 1) return "Due now";
+  if (mins < 60) return "About " + mins + " min";
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return "About " + h + " hr" + (m ? " " + m + " min" : "");
+}
+
+async function loadBuses() {
+  const now = new Date();
+  // All live buses on the island (positions from the last 10 minutes)
+  const d = await getJSON(BUS_API + "/600/" + BAY.lat + "/" + BAY.lon + "/1/1");
+  const buses = (d.updates || []).filter((b) => BAY_ROUTES.includes(String(b.ServiceNumber)));
+  const est = buses.map((b) => estimate(b, now)).filter(Boolean).sort((a, b) => a.mins - b.mins).slice(0, 3);
+
+  let html;
+  if (!est.length) {
+    html = '<div style="font-size:24px;font-weight:700">No buses on their way right now</div>' +
+      '<div class="note">Buses on routes 12, 12A and 14 run from early morning until the evening. Check back soon, or see the full timetable below.</div>';
+  } else {
+    html = est.map((e, i) =>
+      '<div class="next-bus' + (i === 0 ? " first" : "") + '"><span class="badge" style="background:' +
+      (ROUTE_COLOURS[e.route] || "#0b5c7a") + '">' + esc(e.route) + '</span><span><div class="when">' + whenText(e.mins) +
+      '</div><div class="clock">' + esc(e.how) + "</div></span></div>").join("") +
+      '<div class="note">Leaving the <b>St Brelades Bay</b> stop for St Helier. Worked out live from where each bus is now, ' +
+      "so times are approximate. Updates every 30 seconds.</div>";
+  }
+  $("next-buses").innerHTML = html;
 }
 
 // ---------- Refresh ----------
@@ -296,14 +345,14 @@ async function refreshAll() {
   await Promise.all([
     safely(loadWeather, "weather-body", "weather"),
     safely(loadTides, "tide-body", "tides"),
-    safely(loadBuses, "bus-body", "bus times"),
+    safely(loadBuses, "next-buses", "bus times"),
   ]);
   $("updated").textContent = "Updated " + timeFmt.format(new Date());
   busy = false;
 }
 $("refresh").addEventListener("click", refreshAll);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
-setInterval(() => loadBuses().catch(() => {}), 60 * 1000);
+setInterval(() => safely(loadBuses, "next-buses", "bus times"), 30 * 1000);
 setInterval(refreshAll, 10 * 60 * 1000);
 refreshAll();
 </script>
