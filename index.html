@@ -7,95 +7,200 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Keen Bay">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b5c7a">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
+  /* ===== Design tokens ===== */
   :root {
-    --sea: #0b5c7a; --sea-light: #e6f2f6; --ink: #14212b; --muted: #4f5d68;
-    --card: #ffffff; --bg: #f2f5f7; --line: #d7dee3; --warn: #8a4b00;
+    /* 8-point spacing grid */
+    --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 48px; --s6: 64px;
+    /* Type scale (large, for easy reading) */
+    --fs-xs: 14px; --fs-sm: 17px; --fs-md: 20px; --fs-lg: 24px; --fs-xl: 32px; --fs-2xl: 40px; --fs-3xl: 56px; --fs-4xl: 88px;
+    --radius: 24px; --radius-sm: 16px;
+
+    /* Light theme (day) */
+    --ink: #0f1d26; --muted: #4a5a66; --sea: #0a5f80; --sea-light: rgba(10, 95, 128, .10);
+    --glass: rgba(255, 255, 255, .62); --glass-strong: rgba(255, 255, 255, .78);
+    --glass-edge: rgba(255, 255, 255, .85); --glass-shadow: 0 8px 32px rgba(15, 40, 60, .14);
+    --line: rgba(15, 29, 38, .10); --warn: #8a4b00;
+    --bg: #dfeef4;
+    /* Ambient light colours (overridden by time of day) */
+    --glow-1: #7cc7e8; --glow-2: #ffe29a; --glow-3: #a9e3d3;
+    --sky-top: #5fb3dd; --sky-mid: #9bd3ee; --sky-low: #e6f5fb; --sun: #fff3c4;
+    --hero-ink: #ffffff;
+    color-scheme: light;
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --sea: #5fb6d6; --sea-light: #16323d; --ink: #eef3f6; --muted: #a9b6bf;
-            --card: #1b252c; --bg: #10171c; --line: #2c3a44; --warn: #ffb55c; }
+  body[data-phase="dawn"]  { --glow-1: #f7b8a2; --glow-2: #ffd59a; --glow-3: #b9c8f0; --sky-top: #6f86c9; --sky-mid: #f2a98f; --sky-low: #fde3c8; --sun: #ffd7a1; --bg: #f4e6e0; }
+  body[data-phase="dusk"]  { --glow-1: #f39a7b; --glow-2: #c58ad8; --glow-3: #ffcf8a; --sky-top: #3d4f96; --sky-mid: #d9788a; --sky-low: #f8c08c; --sun: #ffb36b; --bg: #efdfe0; }
+  body[data-phase="night"] {
+    --ink: #eef4f8; --muted: #a7b7c3; --sea: #7cc9ea; --sea-light: rgba(124, 201, 234, .14);
+    --glass: rgba(20, 32, 48, .58); --glass-strong: rgba(24, 38, 56, .74);
+    --glass-edge: rgba(255, 255, 255, .14); --glass-shadow: 0 8px 32px rgba(0, 0, 0, .40);
+    --line: rgba(255, 255, 255, .10); --warn: #ffb866; --bg: #0a1220;
+    --glow-1: #1f4e8c; --glow-2: #3a2f7a; --glow-3: #0f6b78;
+    --sky-top: #050b18; --sky-mid: #0e1c3a; --sky-low: #1b3358; --sun: #e9eefc;
+    color-scheme: dark;
   }
+  /* Grey skies dim the light */
+  body[data-sky="cloud"]:not([data-phase="night"]) { --glow-2: #d9e2e8; --sky-top: #7f97a8; --sky-mid: #b4c6d1; --sky-low: #e4ebef; --sun: #f4f6f7; }
+  body[data-sky="rain"]:not([data-phase="night"])  { --glow-1: #8aa3b5; --glow-2: #c4d0d8; --glow-3: #9fb6c0; --sky-top: #5d7385; --sky-mid: #8fa3b1; --sky-low: #cfd9df; --sun: #e3e8eb; }
+
+  /* ===== Base ===== */
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; background: var(--bg); }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 20px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    margin: 0; min-height: 100vh; color: var(--ink); background: var(--bg);
+    font: 400 var(--fs-md)/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased; transition: background-color 1.2s ease;
   }
-  header { padding: 18px 20px 6px; }
-  h1 { margin: 0; font-size: 34px; color: var(--sea); }
-  .sub { color: var(--muted); font-size: 18px; }
-  main { display: grid; gap: 16px; padding: 12px 16px 24px; max-width: 1100px; margin: 0 auto; }
+  /* Ambient light: soft coloured glows behind everything */
+  .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .ambient span { position: absolute; border-radius: 50%; filter: blur(64px); opacity: .55; transition: background 1.2s ease; }
+  .ambient .g1 { width: 70vmax; height: 70vmax; left: -25vmax; top: 30vh; background: var(--glow-1); animation: drift 26s ease-in-out infinite alternate; }
+  .ambient .g2 { width: 55vmax; height: 55vmax; right: -20vmax; top: 60vh; background: var(--glow-2); animation: drift 32s ease-in-out infinite alternate-reverse; }
+  .ambient .g3 { width: 60vmax; height: 60vmax; left: 10vmax; top: 110vh; background: var(--glow-3); animation: drift 38s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate3d(6vmax, -8vmax, 0) scale(1.08); } }
+
+  /* ===== Full-bleed hero ===== */
+  .hero {
+    position: relative; overflow: hidden; color: var(--hero-ink);
+    padding: calc(env(safe-area-inset-top) + var(--s4)) calc(env(safe-area-inset-right) + var(--s3)) var(--s6) calc(env(safe-area-inset-left) + var(--s3));
+    min-height: 440px;
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-low) 100%);
+    transition: background 1.2s ease;
+  }
+  .hero::before { /* sun or moon glow */
+    content: ""; position: absolute; width: 320px; height: 320px; right: -64px; top: -48px; border-radius: 50%;
+    background: radial-gradient(circle, var(--sun) 0%, transparent 65%); opacity: .9;
+  }
+  .hero .waves { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 96px; }
+  .hero .waves path:nth-child(1) { fill: rgba(255, 255, 255, .22); animation: swell 9s ease-in-out infinite alternate; }
+  .hero .waves path:nth-child(2) { fill: rgba(255, 255, 255, .30); animation: swell 7s ease-in-out infinite alternate-reverse; }
+  .hero .waves path:nth-child(3) { fill: var(--bg); }
+  @keyframes swell { to { transform: translateX(-24px); } }
+  .hero-inner { position: relative; max-width: 1100px; margin: 0 auto; }
+  .eyebrow { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .9; }
+  .hero h1 { margin: var(--s1) 0 0; font-size: var(--fs-xl); line-height: 40px; font-weight: 800; letter-spacing: -.01em; }
+  .hero-temp { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s3); }
+  .hero-temp .icon { font-size: var(--fs-3xl); line-height: 1; filter: drop-shadow(0 4px 12px rgba(0,0,0,.18)); }
+  .hero-temp .deg { font-size: var(--fs-4xl); line-height: 88px; font-weight: 200; letter-spacing: -.04em; }
+  .hero-cond { font-size: var(--fs-lg); line-height: 32px; font-weight: 600; margin-top: var(--s1); }
+  .hero-sub { font-size: var(--fs-sm); line-height: 24px; opacity: .92; margin-top: var(--s1); }
+  .hero, .hero * { text-shadow: 0 1px 12px rgba(0, 0, 0, .18); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s3); }
+  .chip {
+    display: inline-flex; align-items: center; gap: var(--s1); min-height: 48px; padding: var(--s1) var(--s2);
+    border-radius: 999px; font-size: var(--fs-sm); font-weight: 700; color: #fff; text-decoration: none; text-shadow: none;
+    background: rgba(6, 40, 60, .34); border: 1px solid rgba(255, 255, 255, .40);
+    -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%);
+  }
+
+  /* ===== Layered glass cards ===== */
+  main {
+    position: relative; display: grid; gap: var(--s3); max-width: 1100px; margin: calc(-1 * var(--s5)) auto 0;
+    padding: 0 calc(env(safe-area-inset-right) + var(--s2)) var(--s3) calc(env(safe-area-inset-left) + var(--s2));
+  }
   @media (min-width: 820px) { main { grid-template-columns: 1fr 1fr; } #buses { grid-column: 1 / -1; } }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
-  h2 { margin: 0 0 10px; font-size: 26px; display: flex; align-items: center; gap: 10px; }
-  .big { font-size: 56px; font-weight: 700; line-height: 1.1; }
-  .row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+  section {
+    position: relative; padding: var(--s3); border-radius: var(--radius);
+    background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
+  }
+  section::before { /* top light edge, like real glass */
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 40%); opacity: .6;
+  }
+  body[data-phase="night"] section::before { opacity: .12; }
+  .card-head { margin-bottom: var(--s2); }
+  .card-head .eyebrow { color: var(--sea); opacity: 1; }
+  h2 { margin: var(--s1) 0 0; font-size: var(--fs-lg); line-height: 32px; font-weight: 800; }
+
+  .big { font-size: var(--fs-3xl); line-height: 64px; font-weight: 700; letter-spacing: -.02em; }
+  .lead { font-size: var(--fs-lg); line-height: 32px; margin-bottom: var(--s2); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: var(--s1) 0; min-height: 48px; align-items: center; border-top: 1px solid var(--line); }
   .row:first-of-type { border-top: 0; }
   .label { color: var(--muted); }
-  .val { font-weight: 600; text-align: right; }
-  .tide-next { background: var(--sea-light); border-radius: 14px; padding: 12px 14px; margin: 6px 0 10px; }
-  .tide-next .t { font-size: 30px; font-weight: 700; }
-  .bus { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .bus:first-of-type { border-top: 0; }
-  .badge { min-width: 62px; text-align: center; font-weight: 800; font-size: 22px; padding: 6px 8px; border-radius: 10px; color: #fff; }
-  .next-bus { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 18px 0; border-top: 1px solid var(--line); }
+  .day-label { color: var(--muted); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-top: var(--s3); }
+  .val { font-weight: 700; text-align: right; }
+  .past { opacity: .45; }
+  .tide-next { background: var(--sea-light); border-radius: var(--radius-sm); padding: var(--s2); margin: var(--s2) 0; }
+  .tide-next .t { font-size: var(--fs-xl); line-height: 40px; font-weight: 800; color: var(--sea); }
+  canvas { width: 100%; height: 144px; display: block; margin: var(--s1) 0; }
+
+  /* Bus countdown */
+  .badge { display: inline-block; min-width: 72px; text-align: center; font-weight: 800; font-size: var(--fs-md); line-height: 24px; padding: var(--s1) var(--s2); border-radius: 12px; color: #fff; text-shadow: none; }
+  .next-bus { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3) 0; border-top: 1px solid var(--line); }
   .next-bus:first-of-type { border-top: 0; }
-  .next-bus .when { font-size: 22px; font-weight: 700; line-height: 1.1; }
-  .next-bus .when b { display: block; font-size: 52px; font-weight: 800; }
-  .next-bus .clock { color: var(--muted); font-size: 18px; margin-top: 4px; }
-  .next-bus.first .when { color: var(--sea); }
-  .next-bus.first .when b { font-size: 68px; }
-  .next-bus.first { background: var(--sea-light); border-radius: 16px; padding: 18px 14px; border-top: 0; }
-  .next-bus .badge { min-width: 76px; font-size: 26px; padding: 6px 12px; }
-  .next-bus .dist { font-size: 24px; font-weight: 700; margin-top: 8px; }
-  .walk { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 19px; }
-  .walk-ctl { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }
-  button.step { display: inline-block; width: 48px; margin: 0; padding: 6px 0; font-size: 26px; }
-  .live-title { margin: 18px 0 2px; font-weight: 700; font-size: 20px; }
-  .note { color: var(--muted); font-size: 17px; margin-top: 10px; }
-  .err { color: var(--warn); }
+  .next-bus.first { background: var(--glass-strong); border: 1px solid var(--glass-edge); border-radius: var(--radius-sm); padding: var(--s3); box-shadow: 0 4px 16px rgba(0,0,0,.06); }
+  .next-bus.first + .next-bus { border-top: 0; }
+  .next-bus .when { font-size: var(--fs-md); line-height: 24px; font-weight: 700; color: var(--muted); margin-top: var(--s1); }
+  .next-bus .when b { display: block; font-size: var(--fs-2xl); line-height: 48px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+  .next-bus.first .when b { font-size: var(--fs-4xl); line-height: 88px; color: var(--sea); letter-spacing: -.04em; }
+  .next-bus .dist { font-size: var(--fs-md); line-height: 32px; font-weight: 700; }
+  .next-bus .clock { color: var(--muted); font-size: var(--fs-sm); line-height: 24px; }
+  .walk { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s2); padding-top: var(--s2); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+  .walk-ctl { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; font-size: var(--fs-md); }
+  button.step { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: 0; padding: 0; font-size: var(--fs-lg); border-radius: 50%; }
+
+  .note { color: var(--muted); font-size: var(--fs-sm); line-height: 24px; margin-top: var(--s2); }
+  .err { color: var(--warn); font-weight: 600; }
   a.button, button {
-    display: block; width: 100%; text-align: center; margin-top: 14px; padding: 14px;
-    border-radius: 14px; border: 0; background: var(--sea); color: #fff;
-    font-family: inherit; font-size: 20px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
+    display: block; width: 100%; min-height: 56px; text-align: center; margin-top: var(--s2); padding: var(--s2);
+    border-radius: var(--radius-sm); border: 0; background: var(--sea); color: #fff;
+    font-family: inherit; font-size: var(--fs-md); font-weight: 700; line-height: 24px; text-decoration: none; cursor: pointer;
+    box-shadow: 0 4px 16px rgba(10, 95, 128, .25);
   }
-  footer { text-align: center; color: var(--muted); font-size: 16px; padding: 0 16px 28px; }
-  canvas { width: 100%; height: 140px; display: block; margin-top: 6px; }
+  body[data-phase="night"] a.button, body[data-phase="night"] button { color: #06202c; }
+  footer { max-width: 1100px; margin: 0 auto; text-align: center; color: var(--muted); font-size: var(--fs-xs); line-height: 24px;
+    padding: 0 calc(env(safe-area-inset-right) + var(--s2)) calc(env(safe-area-inset-bottom) + var(--s5)) calc(env(safe-area-inset-left) + var(--s2)); }
+  @media (prefers-reduced-motion: reduce) { .ambient span, .hero .waves path { animation: none; } }
 </style>
 </head>
-<body>
-<header>
-  <h1>Keen Bay</h1>
-  <div class="sub">St Brelade's Bay, Jersey · <span id="updated">Loading…</span></div>
+<body data-phase="day">
+<div class="ambient" aria-hidden="true"><span class="g1"></span><span class="g2"></span><span class="g3"></span></div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">St Brelade's Bay · Jersey</div>
+    <h1>Keen Bay</h1>
+    <div class="hero-temp"><span class="icon" id="hero-icon">🌤️</span><span class="deg" id="hero-temp">--°</span></div>
+    <div class="hero-cond" id="hero-cond">Loading the weather…</div>
+    <div class="hero-sub" id="hero-sub"><span id="updated">Loading…</span></div>
+    <div class="chips">
+      <a class="chip" href="#buses" id="chip-bus">🚌 Checking buses…</a>
+      <a class="chip" href="#tides" id="chip-tide">🌊 Checking tide…</a>
+    </div>
+  </div>
+  <svg class="waves" viewBox="0 0 1200 96" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 40 Q150 10 300 40 T600 40 T900 40 T1200 40 V96 H0Z"/>
+    <path d="M0 58 Q150 30 300 58 T600 58 T900 58 T1200 58 V96 H0Z"/>
+    <path d="M0 76 Q150 56 300 76 T600 76 T900 76 T1200 76 V96 H0Z"/>
+  </svg>
 </header>
 
 <main>
-  <section id="weather">
-    <h2>☀️ Weather</h2>
-    <div id="weather-body">Loading…</div>
-  </section>
-
-  <section id="tides">
-    <h2>🌊 Tides</h2>
-    <div id="tide-body">Loading…</div>
-  </section>
-
   <section id="buses">
-    <h2>🚌 When to leave for the bus</h2>
+    <div class="card-head"><div class="eyebrow">Midbay E · to St Helier</div><h2>When to leave for the bus</h2></div>
     <div id="next-buses">Loading…</div>
-    <div class="walk"><span>Walk from home to the stop:</span>
+    <div class="walk"><span>Walk from home to the stop</span>
       <span class="walk-ctl"><button type="button" class="step" onclick="changeWalk(-1)" aria-label="Less time">−</button>
       <b><span id="walk-mins">5</span> min</b>
       <button type="button" class="step" onclick="changeWalk(1)" aria-label="More time">+</button></span>
     </div>
     <a class="button" href="https://www.libertybus.je/timetables/12" target="_blank" rel="noopener">Full bus timetable (LibertyBus)</a>
+  </section>
+
+  <section id="tides">
+    <div class="card-head"><div class="eyebrow">Sea</div><h2>Tides</h2></div>
+    <div id="tide-body">Loading…</div>
+  </section>
+
+  <section id="weather">
+    <div class="card-head"><div class="eyebrow">Today &amp; tomorrow</div><h2>Weather</h2></div>
+    <div id="weather-body">Loading…</div>
   </section>
 </main>
 
@@ -157,15 +262,38 @@ async function loadWeather() {
   const c = d.current, day = d.daily;
   const [icon, words] = WEATHER[c.weather_code] || ["🌡️", "—"];
   const [tIcon, tWords] = WEATHER[day.weather_code[1]] || ["🌡️", "—"];
+  const sunrise = parseUTC(day.sunrise[0]), sunset = parseUTC(day.sunset[0]);
+  setAmbient(new Date(), sunrise, sunset, c.weather_code);
+  $("hero-icon").textContent = icon;
+  $("hero-temp").textContent = Math.round(c.temperature_2m) + "°";
+  $("hero-cond").textContent = words + " · feels like " + Math.round(c.apparent_temperature) + "°";
+  $("hero-high-low") ? null : $("hero-sub").insertAdjacentHTML("afterbegin", '<span id="hero-high-low"></span> · ');
+  $("hero-high-low").textContent = "H " + Math.round(day.temperature_2m_max[0]) + "°  L " + Math.round(day.temperature_2m_min[0]) + "°";
   $("weather-body").innerHTML =
-    '<div class="big">' + icon + " " + Math.round(c.temperature_2m) + "°C</div>" +
-    '<div style="font-size:24px;margin-bottom:8px">' + esc(words) + " · feels like " + Math.round(c.apparent_temperature) + "°C</div>" +
     row("Wind", compass(c.wind_direction_10m) + " " + mph(c.wind_speed_10m) + " mph (gusts " + mph(c.wind_gusts_10m) + ")") +
     row("Today", "High " + Math.round(day.temperature_2m_max[0]) + "° · Low " + Math.round(day.temperature_2m_min[0]) + "°") +
     row("Chance of rain", (day.precipitation_probability_max[0] ?? "—") + "%") +
-    row("Sunrise · Sunset", timeFmt.format(parseUTC(day.sunrise[0])) + " · " + timeFmt.format(parseUTC(day.sunset[0]))) +
+    row("Sunrise · Sunset", timeFmt.format(sunrise) + " · " + timeFmt.format(sunset)) +
     row("Tomorrow", tIcon + " " + esc(tWords) + ", " + Math.round(day.temperature_2m_max[1]) + "° / " + Math.round(day.temperature_2m_min[1]) + "°");
 }
+
+// Ambient light follows the real sky over the bay
+function setAmbient(now, sunrise, sunset, code) {
+  const t = now.getTime(), m = 50 * 60000;
+  let phase = "day";
+  if (sunrise && sunset) {
+    if (t < sunrise.getTime() - m || t > sunset.getTime() + m) phase = "night";
+    else if (t < sunrise.getTime() + m) phase = "dawn";
+    else if (t > sunset.getTime() - m) phase = "dusk";
+  } else {
+    const h = +new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: TZ }).format(now);
+    phase = h < 7 || h >= 18 ? "night" : "day";
+  }
+  document.body.dataset.phase = phase;
+  if (code != null) document.body.dataset.sky = code >= 51 ? "rain" : code >= 3 ? "cloud" : "clear";
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--sky-top").trim();
+}
+setAmbient(new Date());
 const row = (a, b) => '<div class="row"><span class="label">' + a + '</span><span class="val">' + b + "</span></div>";
 
 // ---------- Tides ----------
@@ -220,7 +348,7 @@ async function loadTides() {
 
   let html =
     '<div class="big">' + hNow.toFixed(1) + " m</div>" +
-    '<div style="font-size:24px">Tide is <b>' + (rising ? "coming in ⬆️" : "going out ⬇️") + "</b></div>" +
+    '<div class="lead">Tide is <b>' + (rising ? "coming in ⬆️" : "going out ⬇️") + "</b></div>" +
     '<div class="tide-next">Next ' + next.type.toLowerCase() + ' tide<div class="t">' + timeFmt.format(next.time) +
     " · " + next.h.toFixed(1) + " m</div></div>" +
     '<canvas id="tide-chart" width="600" height="140" aria-label="Tide height today"></canvas>';
@@ -228,15 +356,16 @@ async function loadTides() {
   for (const t of list) {
     const dayName = dayFmt.format(t.time);
     if (dayName !== lastDay) {
-      html += '<div class="label" style="margin-top:10px;font-weight:600">' + (t.time < new Date(startToday.getTime() + 86400000) ? "Today" : "Tomorrow") + "</div>";
+      html += '<div class="day-label">' + (t.time < new Date(startToday.getTime() + 86400000) ? "Today" : "Tomorrow") + "</div>";
       lastDay = dayName;
     }
-    const past = t.time < now ? ' style="opacity:.5"' : "";
-    html += '<div class="row"' + past + '><span class="label">' + (t.type === "High" ? "⬆️ High" : "⬇️ Low") +
+    const past = t.time < now ? ' past' : "";
+    html += '<div class="row' + past + '"><span class="label">' + (t.type === "High" ? "⬆️ High" : "⬇️ Low") +
       '</span><span class="val">' + timeFmt.format(t.time) + " · " + t.h.toFixed(1) + " m</span></div>";
   }
   html += '<div class="note">Heights are above chart datum, like the Jersey tide tables. Forecast, may differ by a few minutes.</div>';
   $("tide-body").innerHTML = html;
+  $("chip-tide").textContent = "🌊 " + (rising ? "Coming in" : "Going out") + " · " + next.type + " " + timeFmt.format(next.time);
   drawTide(times, heights, now);
 }
 
@@ -340,7 +469,7 @@ function renderBuses() {
     .slice(0, 3);
   let html;
   if (!est.length) {
-    html = '<div style="font-size:24px;font-weight:700">No buses you can catch right now</div>' +
+    html = '<div class="lead"><b>No buses you can catch right now</b></div>' +
       '<div class="note">Buses on routes 12 and 12A run from early morning until the evening. Check back soon, or see the full timetable below.</div>';
   } else {
     html = est.map((e, i) => {
@@ -355,6 +484,7 @@ function renderBuses() {
   }
   $("next-buses").innerHTML = html;
   $("walk-mins").textContent = walkMinutes;
+  $("chip-bus").textContent = est.length ? "🚌 " + (est[0].mins - walkMinutes <= 0 ? "Leave now!" : "Leave in " + (est[0].mins - walkMinutes) + " min") : "🚌 No buses right now";
 }
 
 function changeWalk(delta) {
