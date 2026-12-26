@@ -112,9 +112,9 @@ const BAY = { lat: 49.1840, lon: -2.2000 };
 const SEA = { lat: 49.1780, lon: -2.2050 };
 // Mean sea level at St Helier above chart datum (the zero used in Jersey tide tables), metres
 const MSL_ABOVE_CD = 6.1;
-// LibertyBus routes that stop in St Brelade's Bay
-const BAY_ROUTES = ["12", "12A", "14"];
-const ROUTE_COLOURS = { "12": "#EE3823", "12A": "#B89B00", "14": "#56615D" };
+// LibertyBus routes that stop at Midbay E towards St Helier (from the timetable at the stop)
+const BAY_ROUTES = ["12", "12A", "X12"];
+const ROUTE_COLOURS = { "12": "#EE3823", "12A": "#B89B00", "X12": "#B89B00" };
 const BUS_API = "https://sojbuslivetimespublic.azurewebsites.net/api/Values/v1";
 const TZ = "Europe/London";
 
@@ -277,7 +277,7 @@ const TOWN = { lat: 49.1836, lon: -2.1101 };
 // Minutes of bus travel per km of straight-line distance (Jersey roads wind, and buses stop: about 20 km/h by road)
 const MIN_PER_KM = 4.2;
 // After reaching the bay, how long until a bus heading out comes back through towards town
-const TURNAROUND = { "14": 5, "12": 25, "12A": 25 };
+const TURNAROUND = { "12": 25, "12A": 25, "X12": 25 };
 
 // Town side of Midbay: east of the stop and south of the airport. A bus heading to town that is here has already passed Midbay.
 const onTownSide = (b) => b.Longitude > -2.1935 && b.Latitude < 49.198;
@@ -341,7 +341,7 @@ function renderBuses() {
   let html;
   if (!est.length) {
     html = '<div style="font-size:24px;font-weight:700">No buses you can catch right now</div>' +
-      '<div class="note">Buses on routes 12, 12A and 14 run from early morning until the evening. Check back soon, or see the full timetable below.</div>';
+      '<div class="note">Buses on routes 12, 12A and X12 run from early morning until the evening. Check back soon, or see the full timetable below.</div>';
   } else {
     html = est.map((e, i) => {
       const leave = e.mins - walkMinutes;
