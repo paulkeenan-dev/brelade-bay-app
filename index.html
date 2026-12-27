@@ -115,6 +115,11 @@
   }
   body[data-phase="night"] section::before { opacity: .12; }
   .card-head { margin-bottom: var(--s2); }
+  .bus-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s2); }
+  .van { flex: none; width: 112px; height: auto; margin-top: calc(-1 * var(--s1)); transform-origin: 50% 90%; animation: idle 3.2s ease-in-out infinite; filter: drop-shadow(0 4px 8px rgba(0,0,0,.12)); }
+  @keyframes idle { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-.6deg); } }
+  @media (prefers-reduced-motion: reduce) { .van { animation: none; } }
+
   .card-head .eyebrow { color: var(--sea); opacity: 1; }
   h2 { margin: var(--s1) 0 0; font-size: var(--fs-lg); line-height: 32px; font-weight: 800; }
 
@@ -183,7 +188,41 @@
 
 <main>
   <section id="buses">
-    <div class="card-head"><div class="eyebrow">Midbay E · to St Helier</div><h2>When to leave for the bus</h2></div>
+    <div class="card-head bus-head"><div><div class="eyebrow">Midbay E · to St Helier</div><h2>When to leave for the bus</h2></div>
+      <svg class="van" viewBox="0 0 220 132" role="img" aria-label="Vintage camper van">
+        <defs>
+          <linearGradient id="vanTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#efe4cf"/></linearGradient>
+          <linearGradient id="vanLow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fc1c6"/><stop offset="1" stop-color="#2a959f"/></linearGradient>
+          <linearGradient id="vanGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#cdeefa"/><stop offset="1" stop-color="#6fb7d6"/></linearGradient>
+        </defs>
+        <ellipse cx="110" cy="122" rx="92" ry="6" fill="#000" opacity=".14"/>
+        <!-- surfboard on the roof rack -->
+        <rect x="42" y="10" width="126" height="10" rx="5" fill="#ff9e6b"/><rect x="42" y="14" width="126" height="2.5" fill="#fff" opacity=".7"/>
+        <path d="M58 22 V28 M100 22 V28 M150 22 V28" stroke="#7a8a94" stroke-width="3"/>
+        <!-- body -->
+        <path d="M22 44 Q22 28 40 28 H170 Q196 28 200 52 L204 92 Q204 104 192 104 H30 Q18 104 18 92 Z" fill="url(#vanLow)"/>
+        <path d="M22 44 Q22 28 40 28 H170 Q196 28 200 52 L201 66 H20 Z" fill="url(#vanTop)"/>
+        <!-- swoop on the front where the two colours meet -->
+        <path d="M150 66 L176 92 L202 66 Z" fill="url(#vanTop)"/>
+        <path d="M20 66 H150 L176 92 L203 66" fill="none" stroke="#2a959f" stroke-width="2"/>
+        <!-- windows: three side windows and the split windscreen -->
+        <rect x="32" y="36" width="32" height="22" rx="6" fill="url(#vanGlass)"/>
+        <rect x="70" y="36" width="32" height="22" rx="6" fill="url(#vanGlass)"/>
+        <rect x="108" y="36" width="32" height="22" rx="6" fill="url(#vanGlass)"/>
+        <path d="M150 36 H178 Q192 37 194 56 V58 H150 Z" fill="url(#vanGlass)"/>
+        <path d="M36 40 L48 40 M74 40 L86 40 M112 40 L124 40 M154 40 L168 40" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+        <!-- door, handle, bumper, light -->
+        <path d="M108 66 V100" stroke="#24838c" stroke-width="2"/><rect x="112" y="72" width="10" height="3" rx="1.5" fill="#e8eef0"/>
+        <rect x="196" y="78" width="10" height="9" rx="4.5" fill="#fff6c8" stroke="#d8c98a" stroke-width="1.5"/>
+        <rect x="14" y="98" width="196" height="6" rx="3" fill="#d9e1e5"/>
+        <!-- flowers -->
+        <g fill="#ffd166"><circle cx="46" cy="82" r="4"/><circle cx="52" cy="78" r="4"/><circle cx="58" cy="82" r="4"/><circle cx="52" cy="86" r="4"/></g><circle cx="52" cy="82" r="2.5" fill="#ff7a59"/>
+        <g fill="#ff9ec7"><circle cx="78" cy="86" r="3"/><circle cx="82" cy="83" r="3"/><circle cx="86" cy="86" r="3"/><circle cx="82" cy="89" r="3"/></g><circle cx="82" cy="86" r="2" fill="#fff"/>
+        <!-- wheels -->
+        <g class="wheel"><circle cx="58" cy="104" r="16" fill="#26323a"/><circle cx="58" cy="104" r="8" fill="#e8eef0"/><circle cx="58" cy="104" r="3" fill="#9aa8b0"/></g>
+        <g class="wheel"><circle cx="166" cy="104" r="16" fill="#26323a"/><circle cx="166" cy="104" r="8" fill="#e8eef0"/><circle cx="166" cy="104" r="3" fill="#9aa8b0"/></g>
+      </svg>
+    </div>
     <div id="next-buses">Loading…</div>
     <div class="walk"><span>Walk from home to the stop</span>
       <span class="walk-ctl"><button type="button" class="step" onclick="changeWalk(-1)" aria-label="Less time">−</button>
