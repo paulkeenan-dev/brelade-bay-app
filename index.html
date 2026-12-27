@@ -433,6 +433,27 @@ function updateSky(now = new Date()) {
 }
 updateSky();
 setInterval(() => updateSky(), 60000);
+
+// ---------- Visitor count (GoatCounter: no cookies, no personal tracking) ----------
+// Set to your GoatCounter code, e.g. "keenbay" for https://keenbay.goatcounter.com. Empty = off.
+const GOATCOUNTER = "";
+if (GOATCOUNTER) {
+  window.goatcounter = { no_onload: true };
+  const gc = document.createElement("script");
+  gc.async = true;
+  gc.src = "https://gc.zgo.at/count.js";
+  gc.dataset.goatcounter = "https://" + GOATCOUNTER + ".goatcounter.com/count";
+  gc.onload = () => {
+    try {
+      window.goatcounter.count({ path: "app-open", title: "Keen Bay opened" });
+      if (!localStorage.getItem("keenbay.counted.v1")) {
+        window.goatcounter.count({ path: "new-device", title: "First open on a new device", event: true });
+        localStorage.setItem("keenbay.counted.v1", "1");
+      }
+    } catch (e) { /* counting must never break the app */ }
+  };
+  document.head.appendChild(gc);
+}
 const row = (a, b) => '<div class="row"><span class="label">' + a + '</span><span class="val">' + b + "</span></div>";
 
 // ---------- Tides ----------
