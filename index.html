@@ -72,15 +72,27 @@
     background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-low) 100%);
     transition: background 1.2s ease;
   }
-  .hero::before { /* sun or moon glow */
-    content: ""; position: absolute; width: 320px; height: 320px; right: -64px; top: -48px; border-radius: 50%;
-    background: radial-gradient(circle, var(--sun) 0%, transparent 65%); opacity: .9;
-  }
-  .hero .waves { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 96px; }
-  .hero .waves path:nth-child(1) { fill: rgba(255, 255, 255, .22); animation: swell 9s ease-in-out infinite alternate; }
-  .hero .waves path:nth-child(2) { fill: rgba(255, 255, 255, .30); animation: swell 7s ease-in-out infinite alternate-reverse; }
-  .hero .waves path:nth-child(3) { fill: var(--bg); }
-  @keyframes swell { to { transform: translateX(-24px); } }
+  /* Sun and moon follow the real time of day; the sea rises and falls with the real tide */
+  .sky { position: absolute; inset: 0; pointer-events: none; }
+  .orb { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; opacity: 0;
+         transition: left 2s ease, top 2s ease, opacity 1.2s ease; }
+  .orb.sun { background: radial-gradient(circle at 40% 38%, #fffdf2 0%, #ffe9a8 45%, #ffc96b 100%);
+             box-shadow: 0 0 48px 24px rgba(255, 222, 140, .55), 0 0 160px 90px rgba(255, 190, 110, .28); }
+  .orb.moon { box-shadow: 0 0 40px 16px rgba(220, 232, 255, .25), 0 0 120px 60px rgba(180, 200, 255, .12); }
+  .orb.moon svg { display: block; width: 100%; height: 100%; }
+  .sea { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sea, 28%); transition: height 2.5s ease; pointer-events: none; }
+  .sea .layer { position: absolute; left: 0; right: 0; bottom: 0; background: currentColor; }
+  .sea .layer svg { position: absolute; left: -48px; bottom: 100%; width: calc(100% + 96px); height: 22px; }
+  .sea .layer svg path { fill: currentColor; }
+  .sea .l1 { top: 0; color: rgba(120, 200, 230, .30); }
+  .sea .l1 svg { animation: swell 9s ease-in-out infinite alternate; }
+  .sea .l2 { top: 26px; color: rgba(10, 80, 120, .34); }
+  .sea .l2 svg { animation: swell 7s ease-in-out infinite alternate-reverse; }
+  body[data-phase="night"] .sea .l1 { color: rgba(90, 130, 190, .26); }
+  body[data-phase="night"] .sea .l2 { color: rgba(10, 30, 70, .40); }
+  .hero .waves { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 40px; }
+  .hero .waves path { fill: var(--bg); }
+  @keyframes swell { to { transform: translateX(-48px); } }
   .hero-inner { position: relative; max-width: 1100px; margin: 0 auto; }
   .eyebrow { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .9; }
   .hero h1 { margin: var(--s1) 0 0; font-size: var(--fs-xl); line-height: 40px; font-weight: 800; letter-spacing: -.01em; }
@@ -161,13 +173,21 @@
   body[data-phase="night"] a.button, body[data-phase="night"] button { color: #06202c; }
   footer { max-width: 1100px; margin: 0 auto; text-align: center; color: var(--muted); font-size: var(--fs-xs); line-height: 24px;
     padding: 0 calc(env(safe-area-inset-right) + var(--s2)) calc(env(safe-area-inset-bottom) + var(--s5)) calc(env(safe-area-inset-left) + var(--s2)); }
-  @media (prefers-reduced-motion: reduce) { .ambient span, .hero .waves path { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .ambient span, .sea svg { animation: none; } .orb, .sea { transition: none; } }
 </style>
 </head>
 <body data-phase="day">
 <div class="ambient" aria-hidden="true"><span class="g1"></span><span class="g2"></span><span class="g3"></span></div>
 
 <header class="hero">
+  <div class="sky" aria-hidden="true">
+    <div class="orb sun" id="sun"></div>
+    <div class="orb moon" id="moon"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="rgba(255,255,255,.12)"/><path id="moon-lit" fill="#f4f1e4"/></svg></div>
+  </div>
+  <div class="sea" aria-hidden="true">
+    <div class="layer l1"><svg viewBox="0 0 1200 22" preserveAspectRatio="none"><path d="M0 12 Q75 0 150 12 T300 12 T450 12 T600 12 T750 12 T900 12 T1050 12 T1200 12 V22 H0Z"/></svg></div>
+    <div class="layer l2"><svg viewBox="0 0 1200 22" preserveAspectRatio="none"><path d="M0 12 Q75 0 150 12 T300 12 T450 12 T600 12 T750 12 T900 12 T1050 12 T1200 12 V22 H0Z"/></svg></div>
+  </div>
   <div class="hero-inner">
     <div class="eyebrow">St Brelade's Bay · Jersey</div>
     <h1>Keen Bay</h1>
@@ -179,10 +199,8 @@
       <a class="chip" href="#tides" id="chip-tide">🌊 Checking tide…</a>
     </div>
   </div>
-  <svg class="waves" viewBox="0 0 1200 96" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 40 Q150 10 300 40 T600 40 T900 40 T1200 40 V96 H0Z"/>
-    <path d="M0 58 Q150 30 300 58 T600 58 T900 58 T1200 58 V96 H0Z"/>
-    <path d="M0 76 Q150 56 300 76 T600 76 T900 76 T1200 76 V96 H0Z"/>
+  <svg class="waves" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 20 Q150 0 300 20 T600 20 T900 20 T1200 20 V40 H0Z"/>
   </svg>
 </header>
 
@@ -332,6 +350,8 @@ async function loadWeather() {
   const [tIcon, tWords] = WEATHER[day.weather_code[1]] || ["🌡️", "—"];
   const sunrise = parseUTC(day.sunrise[0]), sunset = parseUTC(day.sunset[0]);
   setAmbient(new Date(), sunrise, sunset, c.weather_code);
+  SUN = { rise: sunrise, set: sunset, rise2: day.sunrise[1] ? parseUTC(day.sunrise[1]) : new Date(sunrise.getTime() + 86400000) };
+  updateSky();
   $("hero-icon").textContent = icon;
   $("hero-temp").textContent = Math.round(c.temperature_2m) + "°";
   $("hero-cond").textContent = words + " · feels like " + Math.round(c.apparent_temperature) + "°";
@@ -362,6 +382,57 @@ function setAmbient(now, sunrise, sunset, code) {
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--sky-top").trim();
 }
 setAmbient(new Date());
+
+// ---------- Banner sky: sun, moon and tide ----------
+let SUN = null, TIDE = null;
+function placeOrb(el, f) {
+  f = Math.min(1, Math.max(0, f));
+  el.style.left = (6 + 88 * f).toFixed(2) + "%";
+  el.style.top = (80 - 64 * Math.sin(Math.PI * f)).toFixed(2) + "%";
+}
+function drawMoon(now) {
+  // Age of the moon from a known new moon (6 Jan 2000, 18:14 UTC); 0 = new, 0.5 = full
+  const a = (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000 / 29.530588853) % 1 + 1) % 1;
+  const rx = Math.abs(Math.cos(2 * Math.PI * a)) * 30;
+  const waxing = a < 0.5, crescent = a < 0.25 || a > 0.75;
+  const edge = "M32 2 A30 30 0 0 " + (waxing ? 1 : 0) + " 32 62";
+  const term = " A" + rx.toFixed(2) + " 30 0 0 " + (waxing ? (crescent ? 0 : 1) : (crescent ? 1 : 0)) + " 32 2Z";
+  $("moon-lit").setAttribute("d", edge + term);
+}
+function updateSky(now = new Date()) {
+  const t = now.getTime();
+  let rise, set, rise2;
+  if (SUN) ({ rise, set, rise2 } = SUN);
+  else { rise = new Date(now); rise.setHours(7, 45, 0, 0); set = new Date(rise.getTime() + 9 * 3600000); rise2 = new Date(rise.getTime() + 86400000); }
+  const sun = $("sun"), moon = $("moon");
+  if (t >= rise && t <= set) {
+    placeOrb(sun, (t - rise) / (set - rise));
+    sun.style.opacity = 1; moon.style.opacity = 0;
+  } else {
+    const s = t < rise ? set.getTime() - 86400000 : set.getTime();
+    const e = t < rise ? rise.getTime() : rise2.getTime();
+    placeOrb(moon, (t - s) / (e - s));
+    drawMoon(now);
+    moon.style.opacity = 1; sun.style.opacity = 0;
+  }
+  if (TIDE) {
+    const { times, heights } = TIDE;
+    let h = null, lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < times.length; i++) {
+      const v = heights[i];
+      if (v == null) continue;
+      if (Math.abs(times[i] - t) < 13 * 3600000) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      if (i < times.length - 1 && times[i] <= now && now < times[i + 1] && heights[i + 1] != null)
+        h = v + ((now - times[i]) / (times[i + 1] - times[i])) * (heights[i + 1] - v);
+    }
+    if (h != null && hi > lo) {
+      const p = (h - lo) / (hi - lo); // 0 = low water, 1 = high water
+      document.querySelector(".hero").style.setProperty("--sea", (14 + 64 * p).toFixed(1) + "%");
+    }
+  }
+}
+updateSky();
+setInterval(() => updateSky(), 60000);
 const row = (a, b) => '<div class="row"><span class="label">' + a + '</span><span class="val">' + b + "</span></div>";
 
 // ---------- Tides ----------
@@ -435,6 +506,8 @@ async function loadTides() {
   $("tide-body").innerHTML = html;
   $("chip-tide").textContent = "🌊 " + (rising ? "Coming in" : "Going out") + " · " + next.type + " " + timeFmt.format(next.time);
   drawTide(times, heights, now);
+  TIDE = { times, heights };
+  updateSky();
 }
 
 function drawTide(times, heights, now) {
