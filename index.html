@@ -704,8 +704,26 @@ async function refreshAll() {
   $("updated").textContent = "Updated " + timeFmt.format(new Date());
   busy = false;
 }
-$("refresh").addEventListener("click", refreshAll);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
+// ---------- Keeping the app itself up to date ----------
+// The phone keeps a saved copy of the page; this checks for a newer version and loads it.
+const APP_VERSION = "202612271105";
+function loadLatest() {
+  location.replace(location.pathname + "?v=" + Date.now() + location.hash);
+}
+async function checkForUpdate() {
+  try {
+    const r = await fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" });
+    const html = await r.text();
+    const m = html.match(/const APP_VERSION = "(\d+)"/);
+    if (m && Number(m[1]) > Number(APP_VERSION) && sessionStorage.getItem("keenbay.reloadedFor") !== m[1]) {
+      sessionStorage.setItem("keenbay.reloadedFor", m[1]); // reload once per new version, never in a loop
+      loadLatest();
+    }
+  } catch (e) { /* offline: keep the copy we have */ }
+}
+$("refresh").addEventListener("click", () => { refreshAll(); loadLatest(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshAll(); checkForUpdate(); } });
+checkForUpdate();
 setInterval(() => safely(loadBuses, "next-buses", "bus times"), 30 * 1000);
 setInterval(refreshAll, 10 * 60 * 1000);
 refreshAll();
