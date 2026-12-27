@@ -173,6 +173,14 @@
   body[data-phase="night"] a.button, body[data-phase="night"] button { color: #06202c; }
   footer { max-width: 1100px; margin: 0 auto; text-align: center; color: var(--muted); font-size: var(--fs-xs); line-height: 24px;
     padding: 0 calc(env(safe-area-inset-right) + var(--s2)) calc(env(safe-area-inset-bottom) + var(--s5)) calc(env(safe-area-inset-left) + var(--s2)); }
+  .stats { display: inline-flex; align-items: stretch; margin: var(--s3) auto var(--s1); border-radius: 24px; overflow: hidden;
+    background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+  .stats[hidden] { display: none; }
+  .stats .stat { padding: var(--s2) var(--s3); min-width: 120px; }
+  .stats .stat + .stat { border-left: 1px solid rgba(120, 150, 170, .22); }
+  .stats b { display: block; font-size: var(--fs-xl); line-height: 40px; font-weight: 300; letter-spacing: -.02em; color: var(--ink); }
+  .stats span { display: block; font-size: var(--fs-xs); line-height: 16px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
   @media (prefers-reduced-motion: reduce) { .ambient span, .sea svg { animation: none; } .orb, .sea { transition: none; } }
 </style>
 </head>
@@ -292,6 +300,10 @@
 
 <footer>
   <button id="refresh" type="button">Refresh now</button>
+  <div class="stats" id="stats" hidden>
+    <div class="stat"><b id="stat-opens">–</b><span>Times opened</span></div>
+    <div class="stat"><b id="stat-devices">–</b><span>Devices</span></div>
+  </div>
   <p>Updates by itself every few minutes. Tide times are a forecast: for boating, check the official tide table.</p>
 </footer>
 
@@ -453,6 +465,15 @@ if (GOATCOUNTER) {
     } catch (e) { /* counting must never break the app */ }
   };
   document.head.appendChild(gc);
+  // Show the totals at the bottom (needs "Allow adding visitor counts" on in GoatCounter settings)
+  const total = (path) => fetch("https://" + GOATCOUNTER + ".goatcounter.com/counter/" + path + ".json")
+    .then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.count ? d.count : null)).catch(() => null);
+  Promise.all([total("app-open"), total("new-device")]).then(([opens, devices]) => {
+    if (!opens) return;
+    $("stat-opens").textContent = opens;
+    $("stat-devices").textContent = devices || "1";
+    $("stats").hidden = false;
+  });
 }
 const row = (a, b) => '<div class="row"><span class="label">' + a + '</span><span class="val">' + b + "</span></div>";
 
