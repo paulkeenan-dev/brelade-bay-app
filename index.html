@@ -162,6 +162,18 @@
   .walk-ctl { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; font-size: var(--fs-md); }
   button.step { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: 0; padding: 0; font-size: var(--fs-lg); border-radius: 50%; }
 
+  .uv-now { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+  .uv-dial { flex: none; width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
+    font-size: var(--fs-3xl); font-weight: 800; background: var(--c); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 28%, transparent); }
+  .uv-cat { font-size: var(--fs-xl); line-height: 40px; font-weight: 800; }
+  .uv-advice { font-size: var(--fs-lg); line-height: 28px; }
+  .uv-alert { border-radius: var(--radius-sm); padding: var(--s2); margin: var(--s2) 0; font-weight: 600; line-height: 24px;
+    background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); }
+  .uv-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: var(--s2) 0 var(--s1); }
+  .uv-strip div { text-align: center; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .uv-strip b { display: block; border-radius: 8px; padding: 6px 0; margin-bottom: 4px; font-size: 14px; line-height: 20px; background: var(--c); }
+  .uv-strip .now b { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .chip.uv { background: color-mix(in srgb, var(--c) 70%, rgba(6, 40, 60, .4)); }
   .note { color: var(--muted); font-size: var(--fs-sm); line-height: 24px; margin-top: var(--s2); }
   .err { color: var(--warn); font-weight: 600; }
   a.button, button {
@@ -205,6 +217,7 @@
     <div class="chips">
       <a class="chip" href="#buses" id="chip-bus">🚌 Checking buses…</a>
       <a class="chip" href="#tides" id="chip-tide">🌊 Checking tide…</a>
+      <a class="chip" href="#uv" id="chip-uv">☀️ Checking UV…</a>
     </div>
   </div>
   <svg class="waves" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
@@ -216,6 +229,11 @@
   <section id="tides">
     <div class="card-head"><div class="eyebrow">Sea</div><h2>Tides</h2></div>
     <div id="tide-body">Loading…</div>
+  </section>
+
+  <section id="uv">
+    <div class="card-head"><div class="eyebrow">Sun safety · St Brelade's Bay</div><h2>Sun &amp; UV</h2></div>
+    <div id="uv-body">Loading…</div>
   </section>
 
   <section id="weather">
@@ -355,7 +373,7 @@ async function loadWeather() {
   const url = "https://api.open-meteo.com/v1/forecast?latitude=" + BAY.lat + "&longitude=" + BAY.lon +
     "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max" +
-    "&timezone=GMT&forecast_days=2";
+    "&hourly=uv_index,uv_index_clear_sky&timezone=GMT&forecast_days=2";
   const d = await getJSON(url);
   const c = d.current, day = d.daily;
   const [icon, words] = WEATHER[c.weather_code] || ["🌡️", "—"];
@@ -375,6 +393,75 @@ async function loadWeather() {
     row("Chance of rain", (day.precipitation_probability_max[0] ?? "—") + "%") +
     row("Sunrise · Sunset", timeFmt.format(sunrise) + " · " + timeFmt.format(sunset)) +
     row("Tomorrow", tIcon + " " + esc(tWords) + ", " + Math.round(day.temperature_2m_max[1]) + "° / " + Math.round(day.temperature_2m_min[1]) + "°");
+  if (d.hourly && d.hourly.uv_index) renderUV(d.hourly, sunrise, sunset);
+}
+
+// ---------- Sun & UV ----------
+// WHO UV index bands. Protection is advised from 3 upwards.
+function uvLevel(u) {
+  if (u < 3) return { name: "Low", c: "#3aa655", ink: "#ffffff", advice: "No sun protection needed right now" };
+  if (u < 6) return { name: "Moderate", c: "#f2c200", ink: "#1d2b36", advice: "Protect your skin" };
+  if (u < 8) return { name: "High", c: "#f07d1a", ink: "#1d2b36", advice: "Extra protection needed" };
+  if (u < 11) return { name: "Very high", c: "#d93a2b", ink: "#ffffff", advice: "Avoid the midday sun" };
+  return { name: "Extreme", c: "#8e44ad", ink: "#ffffff", advice: "Stay in the shade" };
+}
+const dateKey = new Intl.DateTimeFormat("en-CA", { timeZone: TZ });
+const hourFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: TZ });
+function renderUV(h, sunrise, sunset) {
+  const now = new Date();
+  const times = h.time.map(parseUTC), uv = h.uv_index, clear = h.uv_index_clear_sky || [];
+  const today = dateKey.format(now), tomorrow = dateKey.format(new Date(now.getTime() + 86400000));
+  // UV now, between the two nearest hours
+  let uNow = 0;
+  for (let i = 0; i < times.length - 1; i++) {
+    if (times[i] <= now && now < times[i + 1] && uv[i] != null && uv[i + 1] != null) {
+      uNow = uv[i] + ((now - times[i]) / (times[i + 1] - times[i])) * (uv[i + 1] - uv[i]);
+      break;
+    }
+  }
+  const idx = (k) => times.map((t, i) => (dateKey.format(t) === k ? i : -1)).filter((i) => i >= 0 && uv[i] != null);
+  const tIdx = idx(today), mIdx = idx(tomorrow);
+  const peak = (list, arr) => list.reduce((b, i) => (arr[i] != null && arr[i] > arr[b] ? i : b), list[0]);
+  const pT = peak(tIdx, uv), pM = mIdx.length ? peak(mIdx, uv) : null, pClear = clear.length ? peak(tIdx, clear) : null;
+  const L = uvLevel(uNow), show = (u) => (u < 1 && u > 0 ? "<1" : String(Math.round(u)));
+  const protectHours = tIdx.filter((i) => uv[i] >= 3);
+  const span = (list) => hourFmt.format(times[list[0]]) + ":00 to " + hourFmt.format(new Date(times[list[list.length - 1]].getTime() + 3600000)) + ":00";
+
+  let msg;
+  if (protectHours.length) {
+    const ahead = protectHours.some((i) => times[i].getTime() + 3600000 > now.getTime());
+    msg = (ahead ? "☀️ Protect your skin today from <b>" : "Today the UV was strong from <b>") + span(protectHours) + "</b>." +
+      (ahead ? " Wear a hat, sunglasses and long sleeves, use SPF 30+ sunscreen, and keep to the shade at midday." : "");
+  } else if (pClear != null && clear[pClear] >= 3) {
+    const sunny = tIdx.filter((i) => clear[i] >= 3);
+    msg = "☁️ Cloud is keeping the UV low, but if the sun breaks through it could reach <b>" + show(clear[pClear]) +
+      " (" + uvLevel(clear[pClear]).name.toLowerCase() + ")</b> between " + span(sunny) + ". Take care in any sunny spells.";
+  } else {
+    msg = "UV stays low all day today. No sun protection needed.";
+  }
+  const alertLevel = protectHours.length ? uvLevel(uv[pT]) : (pClear != null && clear[pClear] >= 3 ? uvLevel(clear[pClear]) : L);
+
+  // Hour-by-hour strip across today's daylight
+  const rise = +hourFmt.format(sunrise), set = +hourFmt.format(sunset);
+  const nowHour = +hourFmt.format(now);
+  const strip = tIdx.filter((i) => { const hr = +hourFmt.format(times[i]); return hr >= rise && hr <= set; }).map((i) => {
+    const hr = +hourFmt.format(times[i]), l = uvLevel(uv[i]);
+    return '<div class="' + (hr === nowHour ? "now" : "") + '" style="--c:' + l.c + '"><b style="color:' + l.ink + '">' + show(uv[i]) + "</b>" + String(hr).padStart(2, "0") + "</div>";
+  }).join("");
+
+  $("uv-body").innerHTML =
+    '<div class="uv-now" style="--c:' + L.c + '"><div class="uv-dial" style="color:' + L.ink + '">' + show(uNow) + "</div>" +
+    '<div><div class="eyebrow" style="color:var(--muted)">UV now</div><div class="uv-cat">' + L.name + '</div><div class="uv-advice">' + L.advice + "</div></div></div>" +
+    '<div class="uv-alert" style="--c:' + alertLevel.c + '">' + msg + "</div>" +
+    (strip ? '<div class="day-label">Today, hour by hour</div><div class="uv-strip">' + strip + "</div>" : "") +
+    row("Today's peak", show(uv[pT]) + " · " + uvLevel(uv[pT]).name + " at " + hourFmt.format(times[pT]) + ":00") +
+    (pM != null ? row("Tomorrow's peak", show(uv[pM]) + " · " + uvLevel(uv[pM]).name + " at " + hourFmt.format(times[pM]) + ":00") : "") +
+    '<div class="note">UV can be strong even when it\'s cloudy or cool, and sand and sea reflect it. Forecast for St Brelade\'s Bay, updated every few minutes.</div>';
+
+  const chip = $("chip-uv");
+  chip.textContent = "☀️ UV " + show(uNow) + " · " + L.name + (uNow >= 3 ? " · cover up" : "");
+  chip.classList.add("uv");
+  chip.style.setProperty("--c", L.c);
 }
 
 // Ambient light follows the real sky over the bay
@@ -706,7 +793,7 @@ async function refreshAll() {
 }
 // ---------- Keeping the app itself up to date ----------
 // The phone keeps a saved copy of the page; this checks for a newer version and loads it.
-const APP_VERSION = "202612271105";
+const APP_VERSION = "202612271409";
 function loadLatest() {
   location.replace(location.pathname + "?v=" + Date.now() + location.hash);
 }
